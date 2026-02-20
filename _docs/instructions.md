@@ -3,8 +3,8 @@
 There are many user ratings datasets available online. This includes:
 
 1. **MovieLens movie ratings**: <https://grouplens.org/datasets/movielens/>
-2. **lastFM million song dataset**: <http://labrosa.ee.columbia.edu/millionsong/lastfm>
-3. **Other data sets**: <https://gist.github.com/entaroadun/1653794>
+
+Using **MovieLens Latest Small (ml-latest-small)** from this website
 
 In addition to the ratings data, you should try to incorporate other information as well to improve the recommendation (e.g., in movie recommendation, add information about movie genre, actors, directors, etc).
 
