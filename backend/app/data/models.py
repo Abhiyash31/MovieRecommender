@@ -101,7 +101,7 @@ class UserNeighbor(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), primary_key = True, index = True)
     neighbor_user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), primary_key = True)
     similarity: Mapped[float] = mapped_column(Float)
-    overlap_count = Mapped[int] = mapped_column(Integer)
+    overlap_count: Mapped[int] = mapped_column(Integer)
     rank: Mapped[int] = mapped_column(Integer)
     
     
@@ -111,7 +111,7 @@ class ItemNeighbor(Base):
     movie_id: Mapped[int] = mapped_column(ForeignKey("movies.movie_id"), primary_key = True, index = True)
     neighbor_movie_id: Mapped[int] = mapped_column(ForeignKey("movies.movie_id"), primary_key = True)
     similarity: Mapped[float] = mapped_column(Float)
-    overlap_count = Mapped[int] = mapped_column(Integer)
+    overlap_count: Mapped[int] = mapped_column(Integer)
     rank: Mapped[int] = mapped_column(Integer)
 
 
