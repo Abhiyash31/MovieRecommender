@@ -28,7 +28,7 @@ from sqlalchemy.orm import sessionmaker
 
 import db as db_module
 from data.models import Base, User, Movie, Genre, Rating, Tag, Link, UserStat, ItemStat
-import utils.data_ingestion as di
+import utils.ingest_data as di
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -417,9 +417,9 @@ class TestIngestRatings:
 
         r = session.query(Rating).filter_by(user_id=1, movie_id=1).one()
         assert isinstance(r.rated_at, datetime)
-        # The value must match the known conversion of the sample timestamp
-        expected = datetime.fromtimestamp(964982703, tz=timezone.utc)
-        assert r.rated_at == expected
+        # SQLite strips timezone info on storage; compare the naive datetime value
+        expected = datetime.fromtimestamp(964982703, tz=timezone.utc).replace(tzinfo=None)
+        assert r.rated_at.replace(tzinfo=None) == expected
 
     def test_all_user_movie_combinations(self, monkeypatch, session):
         self._seed_prerequisites(monkeypatch)
@@ -468,8 +468,9 @@ class TestIngestTags:
         di.ingest_tags()
 
         tag = session.query(Tag).filter_by(user_id=1, movie_id=1).one()
-        expected = datetime.fromtimestamp(1445714994, tz=timezone.utc)
-        assert tag.tagged_at == expected
+        # SQLite strips timezone info on storage; compare the naive datetime value
+        expected = datetime.fromtimestamp(1445714994, tz=timezone.utc).replace(tzinfo=None)
+        assert tag.tagged_at.replace(tzinfo=None) == expected
 
     def test_all_tag_user_movie_pairs(self, monkeypatch, session):
         self._seed_prerequisites(monkeypatch)
