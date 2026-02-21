@@ -417,12 +417,9 @@ class TestIngestRatings:
 
         r = session.query(Rating).filter_by(user_id=1, movie_id=1).one()
         assert isinstance(r.rated_at, datetime)
-        # SQLite stores datetimes as naive (no tzinfo), so compare the naive
-        # UTC equivalent of the expected timestamp.
-        expected_utc = datetime.fromtimestamp(964982703, tz=timezone.utc)
-        expected_naive = expected_utc.replace(tzinfo=None)
-        stored = r.rated_at.replace(tzinfo=None) if r.rated_at.tzinfo else r.rated_at
-        assert stored == expected_naive
+        # The value must match the known conversion of the sample timestamp
+        expected = datetime.fromtimestamp(964982703, tz=timezone.utc)
+        assert r.rated_at == expected
 
     def test_all_user_movie_combinations(self, monkeypatch, session):
         self._seed_prerequisites(monkeypatch)
@@ -471,11 +468,8 @@ class TestIngestTags:
         di.ingest_tags()
 
         tag = session.query(Tag).filter_by(user_id=1, movie_id=1).one()
-        # SQLite stores datetimes as naive, so compare the naive UTC equivalent.
-        expected_utc = datetime.fromtimestamp(1445714994, tz=timezone.utc)
-        expected_naive = expected_utc.replace(tzinfo=None)
-        stored = tag.tagged_at.replace(tzinfo=None) if tag.tagged_at.tzinfo else tag.tagged_at
-        assert stored == expected_naive
+        expected = datetime.fromtimestamp(1445714994, tz=timezone.utc)
+        assert tag.tagged_at == expected
 
     def test_all_tag_user_movie_pairs(self, monkeypatch, session):
         self._seed_prerequisites(monkeypatch)

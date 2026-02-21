@@ -1,6 +1,6 @@
 import pandas as pd
 import re
-from db import insert_one, insert_many
+from db import init_db, insert_one, insert_many
 import data.models as models
 from pathlib import Path
 from datetime import datetime, timezone
@@ -192,3 +192,23 @@ def ingest_links():
         links.append(link)
         
     insert_many(links)
+    
+    
+    
+    
+# so after starting up the overall backend
+# be in backend/app/
+# then do python -m utils.ingest_data  
+# i think
+    
+
+if __name__ == "__main__":
+    print("db start")
+    init_db()
+    
+    print("ingesting")
+    ingest_data()
+    
+    print("done")
+    
+    
