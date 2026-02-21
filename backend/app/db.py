@@ -33,3 +33,12 @@ def insert_many(objs):
     db.add_all(objs)
     db.commit()
     db.close()
+
+def replace_all(delete_models: list, insert_objs: list):
+    db = get_db()
+    for model in delete_models:
+        db.query(model).delete()
+        
+    db.add_all(insert_objs)
+    db.commit()
+    db.close()
