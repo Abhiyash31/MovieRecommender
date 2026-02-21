@@ -18,7 +18,15 @@ class Base(DeclarativeBase):
 class User(Base):
     __tablename__ = "users"
     user_id: Mapped[int] = mapped_column(primary_key = True)
-    
+
+#accounts(account_id PK, username, password_hash, user_id FK (users)
+class Account(Base):
+    __tablename__ = "accounts"
+    account_id: Mapped[int] = mapped_column(Integer, primary_key = True, autoincrement = True)
+    username: Mapped[str] = mapped_column(String, unique = True)
+    password_hash: Mapped[str] = mapped_column(String)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), unique = True)
+
 #movies(movie_id PK, title, release_year)
 class Movie(Base):
     __tablename__ = "movies"
