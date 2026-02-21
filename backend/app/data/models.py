@@ -89,3 +89,29 @@ class ItemStat(Base):
     mean_rating: Mapped[float] = mapped_column(Float)
     std_rating: Mapped[float] = mapped_column(Float)
 
+
+
+
+#############################################################################################################################
+# similarity tables for faster computes
+
+#user_neighbors(user_id, neighbor_user_id, similarity, overlap_count, rank), pk(user_id, neighbor_user_id)
+class UserNeighbor(Base):
+    __tablename__ = "user_neighbors"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), primary_key = True, index = True)
+    neighbor_user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), primary_key = True)
+    similarity: Mapped[float] = mapped_column(Float)
+    overlap_count = Mapped[int] = mapped_column(Integer)
+    rank: Mapped[int] = mapped_column(Integer)
+    
+    
+#item_neighbors(movie_id, neighbor_movie_id, similarity, overlap_count, rank), pk(movie_id, neighbor_movie_id)
+class ItemNeighbor(Base):
+    __tablename__ = "item_neighbors"
+    movie_id: Mapped[int] = mapped_column(ForeignKey("movies.movie_id"), primary_key = True, index = True)
+    neighbor_movie_id: Mapped[int] = mapped_column(ForeignKey("movies.movie_id"), primary_key = True)
+    similarity: Mapped[float] = mapped_column(Float)
+    overlap_count = Mapped[int] = mapped_column(Integer)
+    rank: Mapped[int] = mapped_column(Integer)
+
+
