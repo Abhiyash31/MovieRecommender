@@ -1,11 +1,29 @@
-# from pydantic_settings import BaseSettings, SettingsConfigDict
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
 
-# class Settings(BaseSettings):
-#     DATABASE_URL: str = "sqlite:///./app.db"
-#     SQL_ECHO: bool = False
-#     SQLITE_CHECK_SAME_THREAD: bool = False #for later
-    
-#     model_config = SettingsConfigDict(env_file = ".env") #for later
-    
-    
-# settings = Settings()
+_APP_DIR = Path(__file__).parent
+_DEFAULT_DB_URL = f"sqlite:///{_APP_DIR / 'app.db'}"
+
+
+@dataclass
+class Settings:
+    # override with .env vars later
+    database_url: str = field(default_factory = lambda: os.environ.get("DATABASE_URL", _DEFAULT_DB_URL))
+
+    min_user_ratings: int = 5
+    min_item_ratings: int = 5
+    rating_min: float = 0.5
+    rating_max: float = 5.0
+
+    min_overlap_users: int = 3
+    alpha_user: float = 10.0
+    k_user: int = 40
+    min_similarity: float = 0.0
+
+    min_overlap_items: int = 3
+    alpha_item: float = 10.0
+    k_item: int = 40
+
+
+settings = Settings()
