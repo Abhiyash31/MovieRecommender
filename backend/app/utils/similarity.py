@@ -4,11 +4,12 @@ import pandas as pd
 import data.models as models
 from db import replace_all
 from utils.preprocessing import preprocess
+from config import settings
 
-MIN_OVERLAP_USERS = 3
-ALPHA_USER = 10.0
-K_USER = 40
-MIN_SIMILARITY = 0.0
+MIN_OVERLAP_USERS = settings.min_overlap_users
+ALPHA_USER = settings.alpha_user
+K_USER = settings.k_user
+MIN_SIMILARITY = settings.min_similarity
 
 # finds every pair of users rated smae movie
 # summarizes ratings to numbers for cosine similarity

@@ -1,9 +1,10 @@
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from data.models import Base
+from config import settings
 
 
-engine = create_engine("sqlite:///./app.db")
+engine = create_engine(settings.database_url)
 
 
 @event.listens_for(engine, "connect")

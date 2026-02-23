@@ -1,6 +1,7 @@
 import pandas as pd
 from db import get_db, replace_all
 import data.models as models
+from config import settings
 
 # load
 
@@ -15,17 +16,17 @@ import data.models as models
 # build lookup dicts for movies, users, genres
 
 # Return:
-# df after the processing 
+# df after the processing
 # user_to_items
 # item_to_users
-# global_mean 
+# global_mean
 
 #all this is for ratings btw as that is how recommendations are made for this proj
 
-MIN_USER_RATINGS = 5
-MIN_ITEM_RATINGS = 5
-RATING_MIN = 0.5
-RATING_MAX = 5.0
+MIN_USER_RATINGS = settings.min_user_ratings
+MIN_ITEM_RATINGS = settings.min_item_ratings
+RATING_MIN = settings.rating_min
+RATING_MAX = settings.rating_max
 
 
 
