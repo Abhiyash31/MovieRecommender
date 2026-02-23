@@ -156,7 +156,6 @@ def patch_db(monkeypatch, test_engine):
 
     # Patch the names that data_ingestion already bound from db at import time
     monkeypatch.setattr(di, "insert_many", _insert_many)
-    monkeypatch.setattr(di, "insert_one", _insert_one)
 
 
 @pytest.fixture(autouse=True)
@@ -788,3 +787,156 @@ class TestEdgeCases:
         assert session.query(Link).count() == n_movies
         # 2 genres per movie
         assert session.query(Genre).count() == n_movies * 2
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tests: rerun safety
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestRerunSafety:
+    """
+    Verify that calling ingest_data() a second time produces exactly the same
+    DB state as calling it once — no duplicate rows, no constraint errors.
+    """
+
+    def _patch_all_csv(self, monkeypatch):
+        monkeypatch.setattr(di, "load_movies_csv", lambda: SAMPLE_MOVIES_DF)
+        monkeypatch.setattr(di, "load_ratings_csv", lambda: SAMPLE_RATINGS_DF)
+        monkeypatch.setattr(di, "load_tags_csv", lambda: SAMPLE_TAGS_DF)
+        monkeypatch.setattr(di, "load_links_csv", lambda: SAMPLE_LINKS_DF)
+
+    def test_double_ingest_does_not_raise(self, monkeypatch, session):
+        """Running ingest_data() twice must not raise any exception."""
+        self._patch_all_csv(monkeypatch)
+        di.ingest_data()
+        di.ingest_data()  # should not raise
+
+    def test_double_ingest_user_count(self, monkeypatch, session):
+        self._patch_all_csv(monkeypatch)
+        di.ingest_data()
+        di.ingest_data()
+        assert session.query(User).count() == 2
+
+    def test_double_ingest_movie_count(self, monkeypatch, session):
+        self._patch_all_csv(monkeypatch)
+        di.ingest_data()
+        di.ingest_data()
+        assert session.query(Movie).count() == 3
+
+    def test_double_ingest_genre_count(self, monkeypatch, session):
+        self._patch_all_csv(monkeypatch)
+        di.ingest_data()
+        di.ingest_data()
+        assert session.query(Genre).count() == 8
+
+    def test_double_ingest_rating_count(self, monkeypatch, session):
+        self._patch_all_csv(monkeypatch)
+        di.ingest_data()
+        di.ingest_data()
+        assert session.query(Rating).count() == 3
+
+    def test_double_ingest_tag_count(self, monkeypatch, session):
+        self._patch_all_csv(monkeypatch)
+        di.ingest_data()
+        di.ingest_data()
+        assert session.query(Tag).count() == 2
+
+    def test_double_ingest_link_count(self, monkeypatch, session):
+        self._patch_all_csv(monkeypatch)
+        di.ingest_data()
+        di.ingest_data()
+        assert session.query(Link).count() == 3
+
+    def test_ingest_data_returns_count_dict(self, monkeypatch):
+        """ingest_data() must return a dict with a count for every table."""
+        self._patch_all_csv(monkeypatch)
+        counts = di.ingest_data()
+        assert isinstance(counts, dict)
+        for key in ("users", "movies", "genres", "ratings", "tags", "links"):
+            assert key in counts
+            assert isinstance(counts[key], int)
+
+    def test_ingest_data_returned_counts_match_db(self, monkeypatch, session):
+        """Returned counts must match actual row counts in the DB."""
+        self._patch_all_csv(monkeypatch)
+        counts = di.ingest_data()
+        assert counts["users"]   == session.query(User).count()
+        assert counts["movies"]  == session.query(Movie).count()
+        assert counts["ratings"] == session.query(Rating).count()
+        assert counts["tags"]    == session.query(Tag).count()
+        assert counts["links"]   == session.query(Link).count()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tests: nullable link IDs
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestNullableLinkIds:
+    """
+    Verify that ingest_links() handles missing (NaN) imdbId / tmdbId values
+    without raising and stores None in the DB.
+    """
+
+    def _seed_movie(self, monkeypatch, movie_id: int):
+        df = pd.DataFrame(
+            {"movieId": [movie_id], "title": [f"Movie {movie_id} (2000)"], "genres": ["Drama"]}
+        )
+        monkeypatch.setattr(di, "load_movies_csv", lambda: df)
+        di.ingest_movies()
+
+    def test_missing_tmdb_id_does_not_raise(self, monkeypatch, session):
+        self._seed_movie(monkeypatch, 1)
+        df = pd.DataFrame(
+            {"movieId": [1], "imdbId": [114709], "tmdbId": [float("nan")]}
+        )
+        monkeypatch.setattr(di, "load_links_csv", lambda: df)
+        di.ingest_links()  # must not raise
+
+    def test_missing_tmdb_id_stored_as_none(self, monkeypatch, session):
+        self._seed_movie(monkeypatch, 1)
+        df = pd.DataFrame(
+            {"movieId": [1], "imdbId": [114709], "tmdbId": [float("nan")]}
+        )
+        monkeypatch.setattr(di, "load_links_csv", lambda: df)
+        di.ingest_links()
+
+        link = session.query(Link).filter_by(movie_id=1).one()
+        assert link.imdb_id == 114709
+        assert link.tmdb_id is None
+
+    def test_missing_imdb_id_stored_as_none(self, monkeypatch, session):
+        self._seed_movie(monkeypatch, 2)
+        df = pd.DataFrame(
+            {"movieId": [2], "imdbId": [float("nan")], "tmdbId": [8844]}
+        )
+        monkeypatch.setattr(di, "load_links_csv", lambda: df)
+        di.ingest_links()
+
+        link = session.query(Link).filter_by(movie_id=2).one()
+        assert link.imdb_id is None
+        assert link.tmdb_id == 8844
+
+    def test_both_ids_missing_stored_as_none(self, monkeypatch, session):
+        self._seed_movie(monkeypatch, 3)
+        df = pd.DataFrame(
+            {"movieId": [3], "imdbId": [float("nan")], "tmdbId": [float("nan")]}
+        )
+        monkeypatch.setattr(di, "load_links_csv", lambda: df)
+        di.ingest_links()
+
+        link = session.query(Link).filter_by(movie_id=3).one()
+        assert link.imdb_id is None
+        assert link.tmdb_id is None
+
+    def test_normal_ids_still_stored_correctly(self, monkeypatch, session):
+        """Non-NaN IDs must still be stored as integers."""
+        self._seed_movie(monkeypatch, 4)
+        df = pd.DataFrame(
+            {"movieId": [4], "imdbId": [999], "tmdbId": [888]}
+        )
+        monkeypatch.setattr(di, "load_links_csv", lambda: df)
+        di.ingest_links()
+
+        link = session.query(Link).filter_by(movie_id=4).one()
+        assert link.imdb_id == 999
+        assert link.tmdb_id == 888
