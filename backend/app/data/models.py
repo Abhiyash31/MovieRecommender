@@ -63,8 +63,8 @@ class Tag(Base):
 class Link(Base):
     __tablename__ = "movie_links"
     movie_id: Mapped[int] = mapped_column(ForeignKey("movies.movie_id"), primary_key = True)
-    imdb_id: Mapped[int] = mapped_column(Integer)
-    tmdb_id: Mapped[int] = mapped_column(Integer)
+    imdb_id: Mapped[Optional[int]] = mapped_column(Integer, nullable = True)
+    tmdb_id: Mapped[Optional[int]] = mapped_column(Integer, nullable = True)
     
 
 

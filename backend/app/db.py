@@ -15,6 +15,13 @@ def enable_sqlite_fk(dbapi_connection, connection_record):
 
 
 SessionLocal = sessionmaker(bind=engine)
+_table_to_model = {}
+
+for mapper in Base.registry.mappers:
+    table = mapper.local_table
+    model_class = mapper.class_
+    
+    _table_to_model[table] = model_class
 
 
 def init_db():
@@ -35,6 +42,16 @@ def insert_many(objs):
     db.commit()
     db.close()
 
+def reset_all_tables():
+    db = get_db()
+    for table in reversed(Base.metadata.sorted_tables):
+        model = _table_to_model.get(table)
+        if model:
+            db.query(model).delete()
+            
+    db.commit()
+    db.close()
+    
 def replace_all(delete_models: list, insert_objs: list):
     db = get_db()
     for model in delete_models:
