@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.routes import recommendations
+
 
 #to start
 #python -m uvicorn app.main:app --reload
@@ -14,6 +16,8 @@ app.add_middleware(
     allow_methods = ["*"],
     allow_headers = ["*"],
 )
+
+app.include_router(recommendations.router)
 
 @app.get("/api/health")
 def health():
