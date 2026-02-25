@@ -1,0 +1,80 @@
+import math
+import pandas as pd
+
+from config import settings
+import utils.preprocessing as pre
+import utils.similarity as sim
+
+#pre.load_ratings, ...
+#sim.generate_user_pair_stat...
+
+RATING_MIN = settings.rating_min
+RATING_MAX = settings.rating_max
+MIN_OVERLAP_USERS = settings.min_overlap_users
+ALPHA_USER = settings.alpha_user
+K_USER = settings.k_user
+MIN_SIMILARITY = settings.min_similarity
+MIN_OVERLAP_ITEMS = settings.min_overlap_items
+ALPHA_ITEM = settings.alpha_item
+K_ITEM = settings.k_item
+
+TEST_FRACTION = 0.2
+RANDOM_STATE = 42
+MIN_TRAIN_RATINGS = 3
+
+
+
+# split the ratings dataframe into a training and test set
+# training to build neighbors
+# test for prediction accuracy
+def split_train_test(ratings_df: pd.DataFrame, test_fraction: float = TEST_FRACTION, random_state: int = RANDOM_STATE, min_train_ratings: int = MIN_TRAIN_RATINGS) -> tuple[pd.DataFrame, pd.DataFrame]:
+    train_rows = []
+    test_rows = []
+    
+    for user_id, group in ratings_df.groupby("user_id"):
+        n = len(group)
+        n_test = math.ceil(n * test_fraction)
+        n_train = n - n_test
+        
+        if n_train < min_train_ratings:
+            train_rows.append(group)
+            continue
+        
+        sampled_test = group.sample(n = n_test, random_state = random_state)
+        sampled_train = group.drop(index = sampled_test.index)
+        
+        train_rows.append(sampled_train)
+        test_rows.append(sampled_test)
+        
+    if train_rows:
+        train_df = pd.concat(train_rows).reset_index(drop = True)
+    else:
+        train_df = pd.DataFrame(columns = ratings_df.columns)
+        
+    if test_rows:
+        test_df = pd.concat(test_rows).reset_index(drop = True)
+    else:
+        test_df = pd.DataFrame(columns = ratings_df.columns)    
+    
+    
+    return train_df, test_df
+
+
+
+# build user-user and item-item neighbor tables form training ratings only
+# dont touch db
+# returns [user_id, neighbor_user_id, similarity, overlap_count, rank]
+def build_user_neighbors_in_memory(train_df: pd.DataFrame, min_overlap_users: int = MIN_OVERLAP_USERS, alpha_user: float = ALPHA_USER, k_user: int = K_USER, min_similarity: float = MIN_SIMILARITY) -> pd.DataFrame:
+    user_pairs = sim.generate_user_pair_stats(train_df)
+    sim_df = sim.compute_similarity(user_pairs, min_overlap_users, alpha_user, min_similarity)
+    user_neighbor_df = sim.build_top_k_neighbors(sim_df, k_user)
+    
+    return user_neighbor_df
+
+## returns [movie_id, neighbor_movie_id, similarity, overlap_count, rank]
+def build_item_neighbors_in_memory(train_df: pd.DataFrame, min_overlap_items: int = MIN_OVERLAP_ITEMS, alpha_item: float = ALPHA_ITEM, k_item: int = K_ITEM, min_similarity: float = MIN_SIMILARITY) -> pd.DataFrame:
+    item_pairs = sim.generate_item_pair_stats(train_df)
+    sim_df = sim.compute_item_similarity(item_pairs, min_overlap_items, alpha_item, min_similarity)
+    item_neighbor_df = sim.build_top_k_item_neighbors(sim_df, k_item)
+    
+    return item_neighbor_df
