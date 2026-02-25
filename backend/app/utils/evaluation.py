@@ -4,6 +4,8 @@ import pandas as pd
 from config import settings
 import utils.preprocessing as pre
 import utils.similarity as sim
+import utils.recommendations as rec
+
 
 #pre.load_ratings, ...
 #sim.generate_user_pair_stat...
@@ -78,3 +80,20 @@ def build_item_neighbors_in_memory(train_df: pd.DataFrame, min_overlap_items: in
     item_neighbor_df = sim.build_top_k_item_neighbors(sim_df, k_item)
     
     return item_neighbor_df
+
+
+# given a (user_id, movie_id) test pair, compute predicted rating
+def predict_user_cf(user_id: int, movie_id: int, user_mean: float, neighbors: list[tuple[int, float]], neighbor_ratings: dict[int, dict[int, float]], neighbor_means: dict[int, float]) -> float | None:
+    seen_ids = set(neighbor_ratings.get(user_id, {}).keys())
+    candidates = rec.gather_user_cf_candidates(seen_ids, neighbors, neighbor_ratings, neighbor_means)
+    scores = rec.clamp_scores(rec.score_candidates(user_mean, candidates))
+    
+    return scores.get(movie_id)
+
+
+def predict_item_cf(user_id: int, movie_id: int, user_mean: float, user_ratings: dict[int, float], item_neighbors: dict[int, list[tuple[int, float]]]) -> float | None:
+    seen_ids = set(user_ratings.keys())
+    candidates = rec.gather_item_cf_candidates(seen_ids, user_ratings, user_mean, item_neighbors)
+    scores = rec.clamp_scores(rec.score_candidates(user_mean, candidates))
+    
+    return scores.get(movie_id)
