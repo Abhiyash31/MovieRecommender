@@ -135,3 +135,118 @@ def compute_coverage(n_predicted: int, n_total: int) -> float:
     
     cov = n_predicted / n_total
     return max(0.0, min(1.0, cov))
+
+
+
+
+
+# Full build funcs
+# split -> neighbor build -> predict -> metric
+def evaluate_user_cf(train_df: pd.DataFrame, test_df: pd.DataFrame, user_neighbors_df: pd.DataFrame) -> dict:
+    user_means = train_df.groupby("user_id")["rating"].mean().to_dict()
+    
+    user_ratings = (
+        train_df.groupby("user_id")
+        .apply(lambda g: dict(zip(g["movie_id"], g["rating"])))
+        .to_dict()
+    )
+    
+    user_neighbors_lookup = (
+        user_neighbors_df.groupby("user_id")
+        .apply(lambda g: list(zip(g["neighbor_user_id"], g["similarity"])))
+        .to_dict()
+    )
+
+    neighbor_user_ids = set(user_neighbors_df["neighbor_user_id"].unique())
+    neighbor_df = train_df[train_df["user_id"].isin(neighbor_user_ids)]
+
+    neighbor_ratings = (
+        neighbor_df.groupby("user_id")
+        .apply(lambda g: dict(zip(g["movie_id"], g["rating"])))
+        .to_dict()
+    )
+
+    neighbor_means = neighbor_df.groupby("user_id")["rating"].mean().to_dict()
+
+    predictions = []
+
+    for _, row in test_df.iterrows():
+        user_id = row["user_id"]
+        movie_id = row["movie_id"]
+        actual = row["rating"]
+
+        if user_id not in user_neighbors_lookup:
+            continue
+
+        user_mean = user_means.get(user_id, 0.0)
+        neighbors = user_neighbors_lookup[user_id]
+
+        predicted = predict_user_cf(user_id, movie_id, user_mean, neighbors, neighbor_ratings, neighbor_means)
+
+        if predicted is not None:
+            predictions.append((predicted, actual))
+
+    n_test_pairs = len(test_df)
+    n_predicted = len(predictions)
+    
+    cf_data = {
+        "algorithm" : "user_cf",
+        "n_test_pairs" : n_test_pairs,
+        "n_predicted" : n_predicted,
+        "coverage" : compute_coverage(n_predicted, n_test_pairs),
+        "mae" : compute_mae(predictions),
+        "rmse" : compute_rmse(predictions)
+    }
+
+    return cf_data
+
+
+
+def evaluate_item_cf(train_df: pd.DataFrame, test_df: pd.DataFrame, item_neighbors_df: pd.DataFrame) -> dict:
+    user_means = train_df.groupby("user_id")["rating"].mean().to_dict()
+
+    user_ratings = (
+        train_df.groupby("user_id")
+        .apply(lambda g: dict(zip(g["movie_id"], g["rating"])))
+        .to_dict()
+    )
+
+    item_neighbors_lookup = (
+        item_neighbors_df.groupby("movie_id")
+        .apply(lambda g: list(zip(g["neighbor_movie_id"], g["similarity"])))
+        .to_dict()
+    )
+
+    predictions = []
+
+    for _, row in test_df.iterrows():
+        user_id = row["user_id"]
+        movie_id = row["movie_id"]
+        actual = row["rating"]
+
+        if user_id not in user_ratings:
+            continue
+
+        user_mean = user_means.get(user_id, 0.0)
+        ratings = user_ratings[user_id]
+
+        predicted = predict_item_cf(user_id, movie_id, user_mean, ratings, item_neighbors_lookup)
+
+        if predicted is not None:
+            predictions.append((predicted, actual))
+
+    n_test_pairs = len(test_df)
+    n_predicted = len(predictions)
+    
+    cf_data = {
+        "algorithm": "item_cf",
+        "n_test_pairs": n_test_pairs,
+        "n_predicted": n_predicted,
+        "coverage": compute_coverage(n_predicted, n_test_pairs),
+        "mae": compute_mae(predictions),
+        "rmse": compute_rmse(predictions),
+    }
+
+    return cf_data
+
+
