@@ -7,7 +7,7 @@ RATING_MAX = settings.rating_max
 
 TOP_N_DEFAULT = 10
 
-##############################
+############################################################
 # db loader helpers
 
 # returns {movie_id: raw_rating}
@@ -132,3 +132,58 @@ def load_popularity_fallback(exclude_ids: set[int], limit: int) -> list[tuple[in
         
     db.close()
     return result
+
+
+############################################################
+# scoring
+
+
+# score formula: user_mean + sum(sim * centered_r) / sum(|sim|)
+#if sum(|sim|) == 0, drop them
+def score_candidates(user_mean: float, candidates: dict[int, list[float, float]]) -> dict[int, float]:
+    scores: dict[int, float] = {}
+    for movie_id, contributions in candidates.items():
+        abs_sim_sum = 0
+        for s, _ in contributions:
+            abs_sim_sum += abs(s)
+            
+        if abs_sim_sum == 0:
+            continue
+        
+        weighted_sum = 0
+        for s, cr in contributions:
+            weighted_sum += s * cr
+            
+        scores[movie_id] = user_mean + weighted_sum / abs_sim_sum
+        
+    return scores
+
+
+# clips scores to [RATING_MIN, RATING_MAX]
+def clamp_scores(scores: dict[int, float]) -> dict[int, float]:
+    data = {}
+    
+    for mid, score in scores.items():
+        data[mid] = max(RATING_MIN, min(RATING_MAX, score))
+        
+    return data
+
+
+# select top-limit (movie_id, score) pairs, sort by score desc, ties by movie_id asc
+def rank_scores(scores: dict[int, float], limit: int) -> list[tuple[int, float]]:
+    return sorted(scores.items(), key = lambda x: (-x[1], x[0]))[:limit]
+
+
+
+
+#converts (movie_id, score) to dict
+def build_result(ranked: list[tuple[int, float]], reason: str) -> list[dict]:
+    data = []
+    for mid, score in ranked:
+        data.append({
+            "movie_id" : mid,
+            "score" : score,
+            "reason" : reason
+        })
+        
+    return data
