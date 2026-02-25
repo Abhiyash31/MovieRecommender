@@ -97,3 +97,41 @@ def predict_item_cf(user_id: int, movie_id: int, user_mean: float, user_ratings:
     scores = rec.clamp_scores(rec.score_candidates(user_mean, candidates))
     
     return scores.get(movie_id)
+
+
+
+# metric calculations
+
+#returns mean(|predicted - actual|) or like nothing
+def compute_mae(predictions: list[tuple[float, float]]) -> float:
+    if not predictions:
+        return float('nan')
+    
+    preds = []
+    for predicted, actual in predictions:
+        preds.append(abs(predicted - actual))
+        
+    return sum(preds) / len(preds)
+
+
+
+# return sqrt(mean((predicted - actual)^2))
+def compute_rmse(predictions: list[tuple[float, float]]) -> float:
+    if not predictions:
+        return float('nan')
+    
+    preds = []
+    for predicted, actual in predictions:
+        preds.append(math.pow((predicted - actual), 2))
+        
+    avg = sum(preds) / len(preds)
+    return math.sqrt(avg)
+    
+
+# returns n_predicted / n_total as a fraction between [0, 1]
+def compute_coverage(n_predicted: int, n_total: int) -> float:
+    if n_total == 0:
+        return 0.0
+    
+    cov = n_predicted / n_total
+    return max(0.0, min(1.0, cov))
