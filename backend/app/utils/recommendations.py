@@ -1,3 +1,4 @@
+import sys
 import data.models as models
 from db import get_db
 from config import settings
@@ -133,6 +134,38 @@ def load_popularity_fallback(exclude_ids: set[int], limit: int) -> list[tuple[in
     db.close()
     return result
 
+############################################################
+# candidate info stuff
+
+#gets unseen candidate movies from neighbor ratings
+#returns {candidate_movie_id: [(sim, centered_r_vi), ...]}
+def gather_user_cf_candidates(seen_ids: set[int], neighbors: list[tuple[int, float]], neighbor_ratings: dict[int, dict[int, float]], neighbor_means: dict[int, float]) -> dict[int, list[tuple[float, float]]]:
+    candidates: dict[int, list[tuple[float, float]]] = {}
+    for neighbor_id, sim in neighbors:
+        mu_v = neighbor_means.get(neighbor_id, 0.0)
+        
+        for movie_id, rating in neighbor_ratings.get(neighbor_id, {}).items():
+            if movie_id not in seen_ids:
+                candidates.setdefault(movie_id, []).append((sim, rating - mu_v))
+                
+    return candidates
+
+
+
+#gets unseen candidate movies from item neighbors of already rated items
+#returns same as above but for items
+def gather_item_cf_candidates(seen_ids: set[int], user_ratings: dict[int, float], user_mean: float, item_neighbors: dict[int, list[tuple[int, float]]]) -> dict[int, list[tuple[float, float]]]:
+    candidates: dict[int, list[tuple[float, float]]] = {}
+    for rated_movie_id, rating in user_ratings.items():
+        centered_r_uj = rating - user_mean
+        
+        for neighbor_id, sim in item_neighbors.get(rated_movie_id, []):
+            if neighbor_id not in seen_ids:
+                candidates.setdefault(neighbor_id, []).append((sim, centered_r_uj))
+                
+    return candidates
+
+
 
 ############################################################
 # scoring
@@ -187,3 +220,107 @@ def build_result(ranked: list[tuple[int, float]], reason: str) -> list[dict]:
         })
         
     return data
+
+
+
+############################################################
+# main functions
+
+
+def recommend_user_cf(user_id: int, limit: int = TOP_N_DEFAULT) -> list[dict]:
+    user_mean = load_user_mean(user_id)
+    if user_mean is None:
+        fallback = load_popularity_fallback(set(), limit)
+        return build_result(fallback, "popularity_fallback")
+    
+    user_ratings = load_user_ratings(user_id)
+    seen_ids = set(user_ratings.keys())
+    
+    neighbors = load_user_neighbors(user_id)
+    if not neighbors:
+        fallback = load_popularity_fallback(seen_ids, limit)
+        return build_result(fallback, "popularity_fallback")
+    
+    neighbors_ids = []
+    for nid, _ in neighbors:
+        neighbors_ids.append(nid)
+        
+    neighbor_ratings = load_multi_user_ratings(neighbors_ids)
+    neighbor_means = load_multi_user_means(neighbors_ids)
+    
+    candidates = gather_user_cf_candidates(seen_ids, neighbors, neighbor_ratings, neighbor_means)
+    scores = clamp_scores(score_candidates(user_mean, candidates))
+    
+    results: list[dict] = []
+    if scores:
+        results = build_result(rank_scores(scores, limit), "user_cf")
+        
+    if len(results) < limit:
+        already_covered = set()
+        
+        for mid in seen_ids:
+            already_covered.add(mid)
+            
+        for r in results:
+            movie_id = r["movie_id"]
+            already_covered.add(movie_id)
+            
+        fallback = load_popularity_fallback(already_covered, limit - len(results))
+        results += build_result(fallback, "popularity_fallback")
+        
+    return results
+
+
+
+# same as above but for item stuff
+def recommend_item_cf(user_id: int, limit: int = TOP_N_DEFAULT) -> list[dict]:
+    user_mean = load_user_mean(user_id)
+    if user_mean is None:
+        fallback = load_popularity_fallback(set(), limit)
+        return build_result(fallback, "popularity_fallback")
+    
+    user_ratings = load_user_ratings(user_id)
+    seen_ids = set(user_ratings.keys())
+    
+    if not user_ratings:
+        fallback = load_popularity_fallback(seen_ids, limit)
+        return build_result(fallback, "popularity_fallback")
+    
+    item_neighbors = load_multi_item_neighbors(list(user_ratings.keys()))
+    candidates = gather_item_cf_candidates(seen_ids, user_ratings, user_mean, item_neighbors)
+    scores = clamp_scores(score_candidates(user_mean, candidates))
+    
+    results: list[dict] = []
+    if scores:
+        results = build_result(rank_scores(scores, limit), "item_cf")
+        
+    if len(results) < limit:
+        already_covered = set()
+        
+        for mid in seen_ids:
+            already_covered.add(mid)
+            
+        for r in results:
+            movie_id = r["movie_id"]
+            already_covered.add(movie_id)
+            
+        fallback = load_popularity_fallback(already_covered, limit - len(results))
+        results += build_result(fallback, "popularity_fallback")
+        
+    return results
+
+
+
+
+if __name__ == "__main__":
+    user_id = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    limit = int(sys.argv[2]) if len(sys.argv) > 2 else 10
+    
+    print(f"User-CF recommendations for user {user_id}:")
+    for r in recommend_user_cf(user_id, limit):
+        print(f"movie={r['movie_id']:>6}  score={r['score']:.3f}  ({r['reason']})")
+
+    print()
+    print(f"Item-CF recommendations for user {user_id}:")
+    for r in recommend_item_cf(user_id, limit):
+        print(f"movie={r['movie_id']:>6}  score={r['score']:.3f}  ({r['reason']})")
