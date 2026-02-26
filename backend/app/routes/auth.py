@@ -1,11 +1,12 @@
 from passlib.context import CryptContext
+from pydantic import BaseModel
 from jose import jwt, JWTError
 from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import OAuth2PasswordBearer
 from config import settings
-from data.models import Account
-from db import get_db
+from data.models import Account, User
+from db import get_db, insert_one
 
 router = APIRouter(prefix = "/api/auth", tags = ["auth"])
 pwd_context = CryptContext(schemes = ["bcrypt"], deprecated = "auto")
@@ -44,10 +45,65 @@ def get_current_user(token: str = Depends(oauth2_scheme), db = Depends(get_db)) 
         raise credentials_error
     
     return account
-    
-    
 
 
+
+class RegisterRequest(BaseModel):
+    username: str
+    password: str
+    user_id: int
+
+
+    
+#routes
+
+#returns {account_id, username, user_id}
+@router.post("/register")
+def register_user(body: RegisterRequest):
+    db = None
+    
+    try:
+        db = get_db()
+        data = {}
+        
+        user_id = body.user_id
+        username = body.username
+        password = body.password
+        
+        rows = db.query(User).filter(User.user_id == user_id).all()
+        if not rows:
+            raise HTTPException(status_code = 404, detail = f"{user_id} not found")
+        
+        rows = db.query(Account).filter((Account.user_id == user_id) | (Account.username == username)).all()
+        if rows:
+            raise HTTPException(status_code = 409, detail = f"Username: {username} or ID: {user_id} already in Accounts")
+        
+        hashed = hash_password(password)
+        account = Account(
+            username = username,
+            password_hash = hashed,
+            user_id = user_id
+        )
+        
+        insert_one(account)
+        
+        data = {
+            "account_id" : account.account_id,
+            "username" : username,
+            "user_id" : user_id
+        }
+        
+        return data
+        
+    except HTTPException:
+        raise
+    
+    except Exception as e:
+        raise HTTPException(status_code = 500, detail = f"Failed to register user {username}")
+    
+    finally:
+        if db is not None:
+            db.close()
 
 
 
