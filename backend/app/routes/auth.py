@@ -12,21 +12,25 @@ router = APIRouter(prefix = "/api/auth", tags = ["auth"])
 pwd_context = CryptContext(schemes = ["bcrypt"], deprecated = "auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl = "/api/auth/login")
 
-###########################
+#################################################################################
 # helper funcs
+
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
 
 def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
-def create_access_token(data: dict) -> str:
+
+#must contain "sub" : username, "user_id" : user_id
+def create_access_token(data: dict) -> str: 
     to_encode = data.copy()
     expire = datetime.utcnow() + timedelta(hours = settings.token_expire_hours)
     to_encode["exp"] = expire
     
     return jwt.encode(to_encode, settings.secret_key, algorithm = "HS256")
 
+# use on routes that required user to be logged in (/me, /logout)
 def get_current_user(token: str = Depends(oauth2_scheme), db = Depends(get_db)) -> Account:
     credentials_error = HTTPException(status_code = 401, detail = "Invalid or expired token")
     
@@ -46,12 +50,17 @@ def get_current_user(token: str = Depends(oauth2_scheme), db = Depends(get_db)) 
     
     return account
 
-
+#################################################################################
+# Body models
 
 class RegisterRequest(BaseModel):
     username: str
     password: str
     user_id: int
+    
+class LoginRequest(BaseModel):
+    username: str
+    password: str
 
 
     
@@ -107,4 +116,41 @@ def register_user(body: RegisterRequest):
 
 
 
+#return {access_token, token_type: "bearer", user_id}
+@router.post("/login")
+def login_user(body: LoginRequest):
+    db = None
+    
+    try:
+        db = get_db()
+        data = {}
+        
+        username = body.username
+        password = body.password
+        
+        account = db.query(Account).filter(Account.username == username).first()
+        if not account:
+            raise HTTPException(status_code = 401, detail = f"Failed to locate user information: {username}")
 
+        if not verify_password(password, account.password_hash):
+            raise HTTPException(status_code = 401, detail = f"Failed to validate information of user: {username}")
+
+        token = create_access_token({"sub": account.username, "user_id": account.user_id})
+
+        data = {
+            "access_token" : token,
+            "token_type" : "bearer",
+            "user_id" : account.user_id
+        }
+        
+        return data
+        
+    except HTTPException:
+        raise
+    
+    except Exception as e:
+        raise HTTPException(status_code = 500, detail = f"Failed to login user: {username}")
+    
+    finally:
+        if db is not None:
+            db.close()
