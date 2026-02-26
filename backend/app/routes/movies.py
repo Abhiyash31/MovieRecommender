@@ -50,3 +50,27 @@ def get_movie_details(movie_id: int, db = Depends(get_db), current_user = Depend
     
     except Exception as e:
         raise HTTPException(status_code = 500, detail = f"Failed to get movie details, error = {str(e)}")
+    
+    
+    
+    
+@router.get("")
+def get_movie_bulk(ids: str, db = Depends(get_db), current_user = Depends(get_current_user)):
+    try:
+        data = []
+        
+        ids_list = []
+        for id in ids.split(","):
+            ids_list.append(int(id))
+        
+        for movie_id in ids_list:
+            movie_info = get_movie_details(movie_id, db, current_user)
+            data.append(movie_info)
+            
+        return data
+    
+    except HTTPException:
+        raise
+    
+    except Exception as e:
+        raise HTTPException(status_code = 500, detail = f"Failed to get bulk movie details, error = {str(e)}")
