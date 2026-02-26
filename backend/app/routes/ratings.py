@@ -49,7 +49,7 @@ def get_user_ratings(user_id: int, limit: int = 50, offset: int = 0, db = Depend
                 "release_year" : movie.release_year,
                 "genres" : genre_strings,
                 "rating" : rating.rating,
-                "rated_at" : rating.rated_at,
+                "rated_at" : rating.rated_at
             })
             
         data = {
