@@ -24,6 +24,9 @@ class Settings:
     min_overlap_items: int = 3
     alpha_item: float = 10.0
     k_item: int = 40
+    
+    token_expire_hours: int = 24
+    secret_key: str = field(default_factory = lambda: os.environ.get("SECRET_KEY", "dev-secret-key-change-in-prod"))
 
 
 settings = Settings()

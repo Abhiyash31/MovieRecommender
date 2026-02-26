@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routes import recommendations, neighbors
+from app.routes import recommendations, neighbors, auth
 
 
 #to start
@@ -19,6 +19,7 @@ app.add_middleware(
 
 app.include_router(recommendations.router)
 app.include_router(neighbors.router)
+@app.include_router(auth.router)
 
 @app.get("/api/health")
 def health():
