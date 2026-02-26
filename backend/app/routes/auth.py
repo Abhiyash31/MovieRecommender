@@ -108,7 +108,7 @@ def register_user(body: RegisterRequest):
         raise
     
     except Exception as e:
-        raise HTTPException(status_code = 500, detail = f"Failed to register user {username}")
+        raise HTTPException(status_code = 500, detail = f"Failed to register user, error = {str(e)}")
     
     finally:
         if db is not None:
@@ -149,7 +149,7 @@ def login_user(body: LoginRequest):
         raise
     
     except Exception as e:
-        raise HTTPException(status_code = 500, detail = f"Failed to login user: {username}")
+        raise HTTPException(status_code = 500, detail = f"Failed to login user, error: {str(e)}")
     
     finally:
         if db is not None:
