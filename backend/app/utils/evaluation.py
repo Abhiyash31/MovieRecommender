@@ -83,8 +83,8 @@ def build_item_neighbors_in_memory(train_df: pd.DataFrame, min_overlap_items: in
 
 
 # given a (user_id, movie_id) test pair, compute predicted rating
-def predict_user_cf(user_id: int, movie_id: int, user_mean: float, neighbors: list[tuple[int, float]], neighbor_ratings: dict[int, dict[int, float]], neighbor_means: dict[int, float]) -> float | None:
-    seen_ids = set(neighbor_ratings.get(user_id, {}).keys())
+def predict_user_cf(movie_id: int, user_mean: float, user_ratings: dict[int, float], neighbors: list[tuple[int, float]], neighbor_ratings: dict[int, dict[int, float]], neighbor_means: dict[int, float]) -> float | None:
+    seen_ids = set(user_ratings.keys())
     candidates = rec.gather_user_cf_candidates(seen_ids, neighbors, neighbor_ratings, neighbor_means)
     scores = rec.clamp_scores(rec.score_candidates(user_mean, candidates))
     
@@ -181,7 +181,7 @@ def evaluate_user_cf(train_df: pd.DataFrame, test_df: pd.DataFrame, user_neighbo
         user_mean = user_means.get(user_id, 0.0)
         neighbors = user_neighbors_lookup[user_id]
 
-        predicted = predict_user_cf(user_id, movie_id, user_mean, neighbors, neighbor_ratings, neighbor_means)
+        predicted = predict_user_cf(movie_id, user_mean, user_ratings.get(user_id, {}), neighbors, neighbor_ratings, neighbor_means)
 
         if predicted is not None:
             predictions.append((predicted, actual))
@@ -250,3 +250,46 @@ def evaluate_item_cf(train_df: pd.DataFrame, test_df: pd.DataFrame, item_neighbo
     return cf_data
 
 
+
+
+def run_evaluation(test_fraction: float = TEST_FRACTION, random_state: int = RANDOM_STATE) -> dict:
+    ratings = pre.load_ratings()
+    
+    ratings = pre.deduplicate(ratings)
+    ratings = pre.filter_rating_range(ratings)
+    ratings = pre.apply_support_filters(ratings)
+    
+    train_df, test_df = split_train_test(ratings, test_fraction, random_state)
+
+    user_stats_df, _, _ = pre.compute_stats(train_df)
+    train_centered_df = pre.build_center_ratings(train_df, user_stats_df)
+
+    user_neighbors = build_user_neighbors_in_memory(train_centered_df)
+    item_neighbors = build_item_neighbors_in_memory(train_centered_df)
+    
+    evaluation_data = {
+        "user_cf" : evaluate_user_cf(train_df, test_df, user_neighbors),
+        "item_cf" : evaluate_item_cf(train_df, test_df, item_neighbors)
+    }
+    
+    return evaluation_data
+
+
+# python -m utils.evaluation 
+# prints the comparison table
+
+if __name__ == "__main__":
+    print("=== Evaluation Started ===")
+    results = run_evaluation()
+    print("=== Evaluation Done ===\n")
+
+    header = f"{'Algorithm':<12} | {'Test Pairs':>10} | {'Predicted':>9} | {'Coverage':>9} | {'MAE':>6} | {'RMSE':>6}"
+    separator = "-" * len(header)
+    print(header)
+    print(separator)
+    for key in ("user_cf", "item_cf"):
+        r = results[key]
+        print(
+            f"{r['algorithm']:<12} | {r['n_test_pairs']:>10,} | {r['n_predicted']:>9,} | "
+            f"{r['coverage']:>8.1%} | {r['mae']:>6.3f} | {r['rmse']:>6.3f}"
+        )
