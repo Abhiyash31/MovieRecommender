@@ -154,3 +154,19 @@ def login_user(body: LoginRequest):
     finally:
         if db is not None:
             db.close()
+            
+            
+@router.get("/me")
+def get_me(current_user: Account = Depends(get_current_user)):
+    data = {
+        "account_id" : current_user.account_id,
+        "username" : current_user.username,
+        "user_id" : current_user.user_id
+    }
+    
+    return data
+
+
+@router.post("/logout")
+def logout_user(current_user: Account = Depends(get_current_user)):
+    return {"message" : "logged out"}
