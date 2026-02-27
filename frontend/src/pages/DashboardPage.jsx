@@ -1,10 +1,17 @@
 import Navbar from '../components/Navbar.jsx'
+import RatedMoviesList from '../components/RatedMoviesList.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
 
 function DashboardPage() {
+    const {user} = useAuth()
+
     return (
-        <Navbar>
-            <div>Dashboard — coming soon</div>
-        </Navbar>
+        <>
+            <Navbar />
+            <div style = {{padding: '2rem'}}>
+                <RatedMoviesList userId = {user.user_id} />
+            </div>
+        </>
         
     )
 }
