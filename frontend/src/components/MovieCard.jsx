@@ -9,11 +9,56 @@ function formatDate(rated_at) {
     return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+function Star({ type }) {
+    const path = "M12 .587l3.668 7.431L24 9.75l-6 5.845L19.335 24 12 19.897 4.665 24 6 15.595 0 9.75l8.332-1.732z"
+
+    if (type === "full") {
+        return (
+            <svg width = "18" height = "18" viewBox = "0 0 24 24" fill = "gold">
+                <path d = {path} />
+            </svg>
+        )
+    }
+
+    if (type === "half") {
+        return (
+            <svg width = "18" height = "18" viewBox = "0 0 24 24">
+                <defs>
+                    <linearGradient id = "halfGrad">
+                        <stop offset = "50%" stopColor = "gold" />
+                        <stop offset = "50%" stopColor = "lightgray" />
+                    </linearGradient>
+                </defs>
+                <path d = {path} fill = "url(#halfGrad)" />
+            </svg>
+        )
+    }
+
+    return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="lightgray">
+            <path d={path} />
+        </svg>
+    )
+}
+
 function starsFor(rating) {
     const full = Math.floor(rating)
     const half = rating % 1 >= 0.5 ? 1 : 0
     const empty = 5 - full - half
-    return '★'.repeat(full) + (half ? '½' : '') + '☆'.repeat(empty)
+
+    const stars = [
+        ...Array(full).fill("full"),
+        ...(half ? ["half"] : []),
+        ...Array(empty).fill("empty"),
+    ]
+
+    return (
+        <div style={{ display: "flex", gap: "2px" }}>
+            {stars.map((type, i) => (
+                <Star key = {i} type = {type} />
+            ))}
+        </div>
+    )
 }
 
 function reasonLabel(reason) {
