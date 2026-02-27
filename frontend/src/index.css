@@ -229,6 +229,25 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #2a2a2a transparent;
+}
+
+.panel-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.panel-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.panel-body::-webkit-scrollbar-thumb {
+  background-color: #2a2a2a;
+  border-radius: 4px;
+}
+
+.panel-body::-webkit-scrollbar-thumb:hover {
+  background-color: #3a3a3a;
 }
 
 .panel-empty {
@@ -374,4 +393,80 @@ body {
 .algo-toggle-btn.active {
   background-color: #1a1a1a;
   color: #f59e0b;
+}
+
+/* ── UserCard ─────────────────────────────────────────── */
+
+.user-card {
+  background-color: #1a1a1a;
+  border: 1px solid #222;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-card-rank {
+  font-size: 11px;
+  color: #444;
+  font-weight: 600;
+  min-width: 20px;
+  text-align: center;
+}
+
+.user-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.user-card-id {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e5e5e5;
+}
+
+.user-card-overlap {
+  font-size: 11px;
+  color: #555;
+}
+
+.user-card-similarity {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f59e0b;
+  min-width: 48px;
+  text-align: right;
+}
+
+/* ── Dashboard Layout ─────────────────────────────────── */
+
+.dashboard-page {
+  min-height: 100vh;
+  background-color: #0d0d0d;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-content {
+  flex: 1;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Stack panels on smaller screens */
+@media (max-width: 900px) {
+  .dashboard-content {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Give each panel a fixed max height so they scroll independently */
+.dashboard-content .panel {
+  max-height: calc(100vh - 100px);
 }
