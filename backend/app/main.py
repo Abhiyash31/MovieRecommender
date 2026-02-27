@@ -1,8 +1,12 @@
+import sys
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes import recommendations, neighbors, auth, ratings, movies
 
+sys.path.insert(0, os.path.dirname(__file__))
 
 #to start
 #python -m uvicorn app.main:app --reload

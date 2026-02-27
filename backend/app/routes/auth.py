@@ -1,4 +1,4 @@
-from passlib.context import CryptContext
+import bcrypt
 from pydantic import BaseModel
 from jose import jwt, JWTError
 from datetime import datetime, timedelta
@@ -6,20 +6,19 @@ from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import OAuth2PasswordBearer
 from config import settings
 from data.models import Account, User
-from db import get_db, insert_one
+from db import get_db
 
 router = APIRouter(prefix = "/api/auth", tags = ["auth"])
-pwd_context = CryptContext(schemes = ["bcrypt"], deprecated = "auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl = "/api/auth/login")
 
 #################################################################################
 # helper funcs
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    return bcrypt.checkpw(plain.encode(), hashed.encode())
 
 
 #must contain "sub" : username, "user_id" : user_id
@@ -93,9 +92,11 @@ def register_user(body: RegisterRequest):
             password_hash = hashed,
             user_id = user_id
         )
-        
-        insert_one(account)
-        
+
+        db.add(account)
+        db.commit()
+        db.refresh(account)
+
         data = {
             "account_id" : account.account_id,
             "username" : username,
@@ -129,10 +130,20 @@ def login_user(body: LoginRequest):
         password = body.password
         
         account = db.query(Account).filter(Account.username == username).first()
+        #print(f"[login] username={username!r} account_found={account is not None}")
         if not account:
             raise HTTPException(status_code = 401, detail = f"Failed to locate user information: {username}")
 
-        if not verify_password(password, account.password_hash):
+        pw_ok = verify_password(password, account.password_hash)
+        fresh_hash = hash_password(password)
+        fresh_ok = verify_password(password, fresh_hash)
+        
+        #print(f"[login] db_hash={account.password_hash!r}")
+        #print(f"[login] pw_ok={pw_ok}  fresh_hash_ok={fresh_ok}")
+        #print(f"[login] db_hash_bytes={account.password_hash.encode()!r}")
+        #print(f"[login] db_hash_len={len(account.password_hash)}")
+        
+        if not pw_ok:
             raise HTTPException(status_code = 401, detail = f"Failed to validate information of user: {username}")
 
         token = create_access_token({"sub": account.username, "user_id": account.user_id})
