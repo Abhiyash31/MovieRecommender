@@ -1,5 +1,12 @@
+import Navbar from '../components/Navbar.jsx'
+
 function DashboardPage() {
-    return <div>Dashboard — coming soon</div>
+    return (
+        <Navbar>
+            <div>Dashboard — coming soon</div>
+        </Navbar>
+        
+    )
 }
 
 export default DashboardPage

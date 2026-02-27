@@ -138,3 +138,58 @@ body {
 
 .login-btn:hover:not(:disabled) { background-color: #fbbf24; }
 .login-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Navbar ───────────────────────────────────────────── */
+
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  height: 56px;
+  background-color: #111;
+  border-bottom: 1px solid #222;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.navbar-brand {
+  font-size: 16px;
+  font-weight: 700;
+  color: #f59e0b;
+  letter-spacing: -0.01em;
+}
+
+.navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.navbar-username {
+  font-size: 13px;
+  color: #888;
+}
+
+.navbar-username span {
+  color: #ccc;
+  font-weight: 500;
+}
+
+.navbar-logout {
+  font-size: 13px;
+  font-weight: 500;
+  color: #888;
+  background: transparent;
+  border: 1px solid #333;
+  border-radius: 7px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.navbar-logout:hover {
+  color: #f87171;
+  border-color: #f87171;
+}
