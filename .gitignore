@@ -1,0 +1,16 @@
+# IDE
+.idea/
+.vscode/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# os
+.DS_Store
+
+# node
+node_modules/
+dist/
